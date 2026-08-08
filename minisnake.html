@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MiniSnake — Mushroom Kingdom</title>
+<style>
+*{box-sizing:border-box} body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;background:linear-gradient(#7bdcff 0 55%,#b8f27e 55%);display:flex;align-items:center;justify-content:center;overflow:auto}
+.app{width:min(94vw,700px);text-align:center;padding:20px 0 28px}
+h1{font-size:clamp(2.5rem,8vw,4.8rem);margin:0;color:#fff;text-shadow:5px 5px 0 #e94d66,9px 9px 0 #3b65a5;letter-spacing:-3px}
+.subtitle{font-weight:900;color:#fff;text-shadow:2px 2px #3975a5;margin:2px 0 14px}
+.stats{display:flex;justify-content:center;gap:10px;margin-bottom:12px}.pill{background:#fff;border:4px solid #e94d66;border-radius:14px;padding:6px 15px;font-weight:1000;box-shadow:0 5px 0 #b8324b}
+#gameWrap{position:relative}
+canvas{width:100%;aspect-ratio:1;display:block;border:7px solid #fff;border-radius:18px;background:#9de7ff;box-shadow:0 10px 0 #3b65a5,0 16px 30px #32608a66}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:.15s}.overlay.show{opacity:1;pointer-events:auto}
+.card{background:#fff;border:6px solid #e94d66;border-radius:20px;padding:22px 30px;box-shadow:8px 8px 0 #3b65a5}.card h2{margin:0;font-size:2.2rem}.card p{font-weight:800;color:#68718a}
+button{border:0;border-radius:12px;background:#f6c843;color:#583f00;padding:12px 22px;font-weight:1000;font-size:1rem;cursor:pointer;box-shadow:0 5px 0 #c49722}button:active{transform:translateY(4px);box-shadow:0 1px 0 #c49722}
+.controls{display:flex;justify-content:center;gap:8px;margin:18px 0 10px}.ctrl{width:58px;height:46px;padding:0;background:#e94d66;color:white;box-shadow:0 5px 0 #b8324b}.ctrl.pause{background:#3b65a5;box-shadow:0 5px 0 #284a80}.hint{font-size:.82rem;font-weight:800;color:#fff;text-shadow:1px 1px #3975a5}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>MiniSnake 🍄</h1><div class="subtitle">Mushroom Kingdom Edition ⭐</div>
+<div class="stats"><div class="pill">🍓 <span id="score">0</span></div><div class="pill">🏆 <span id="best">0</span></div><div class="pill">⚡ <span id="speed">1x</span></div></div>
+<div id="gameWrap"><canvas id="game" width="600" height="600"></canvas>
+<div id="overlay" class="overlay"><div class="card"><h2 id="message">GAME OVER!</h2><p id="submessage"></p><button id="restart" type="button">PLAY AGAIN ⭐</button></div></div></div>
+<div class="controls"><button class="ctrl" data-dir="up">▲</button><button class="ctrl" data-dir="left">◀</button><button class="ctrl pause" id="pause">Ⅱ</button><button class="ctrl" data-dir="right">▶</button><button class="ctrl" data-dir="down">▼</button></div>
+<div class="hint">ARROWS / WASD TO MOVE • SPACE TO PAUSE</div>
+</div>
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),N=20,cell=30;
+let snake,dir,nextDir,food,score,best=+localStorage.miniSnakeBest||0,running=false,paused=false,gameOver=false,last=0,step=125;
+bestEl=document.getElementById("best");bestEl.textContent=best;
+function reset(){snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10},{x:6,y:10}];dir={x:1,y:0};nextDir={x:1,y:0};score=0;step=125;paused=false;gameOver=false;running=true;placeFood();hideOverlay();update();last=performance.now();requestAnimationFrame(loop)}
+function placeFood(){do{food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(snake.some(s=>s.x===food.x&&s.y===food.y))}
+function update(){document.getElementById("score").textContent=score;document.getElementById("best").textContent=best;document.getElementById("speed").textContent=(125/step).toFixed(1).replace(".0","")+"x"}
+function setDir(d){if(gameOver)return;let m={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[d],n={x:m[0],y:m[1]};if(n.x!==-dir.x||n.y!==-dir.y)nextDir=n}
+function togglePause(){if(gameOver)return;paused=!paused;document.getElementById("pause").textContent=paused?"▶":"Ⅱ";last=performance.now()}
+document.addEventListener("keydown",e=>{let k=e.key.toLowerCase();if(k==="arrowup"||k==="w")setDir("up");if(k==="arrowdown"||k==="s")setDir("down");if(k==="arrowleft"||k==="a")setDir("left");if(k==="arrowright"||k==="d")setDir("right");if(k===" "){e.preventDefault();togglePause()}})
+document.querySelectorAll("[data-dir]").forEach(b=>b.addEventListener("click",()=>setDir(b.dataset.dir)));document.getElementById("pause").addEventListener("click",togglePause);document.getElementById("restart").addEventListener("click",reset);
+function tick(){dir=nextDir;let h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(h.x<0||h.x>=N||h.y<0||h.y>=N||snake.some((s,i)=>i>0&&s.x===h.x&&s.y===h.y)){end();return}snake.unshift(h);if(h.x===food.x&&h.y===food.y){score++;if(score>best){best=score;localStorage.miniSnakeBest=best}placeFood();step=Math.max(65,step-3);update()}else snake.pop()}
+function end(){running=false;gameOver=true;document.getElementById("message").textContent=score>=best&&score>0?"NEW HIGH SCORE! ⭐":"GAME OVER! 🍄";document.getElementById("submessage").textContent="You got "+score+" strawberry coins!";document.getElementById("overlay").classList.add("show")}
+function hideOverlay(){document.getElementById("overlay").classList.remove("show")}
+function draw(){
+ctx.clearRect(0,0,600,600);
+ctx.fillStyle="#9de7ff";ctx.fillRect(0,0,600,600);
+// clouds
+ctx.fillStyle="#fff";[[80,80,35],[115,78,45],[150,88,30],[460,115,38],[500,108,50],[540,120,30]].forEach(([x,y,r])=>{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()});
+// hills
+ctx.fillStyle="#63c77a";ctx.beginPath();ctx.arc(110,620,150,Math.PI,0);ctx.arc(420,620,190,Math.PI,0);ctx.fill();
+ctx.fillStyle="#c9f07d";ctx.fillRect(0,500,600,100);
+// brick/checker play area
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){ctx.fillStyle=(x+y)%2?"#fff8dc66":"#ffffff33";ctx.fillRect(x*cell,y*cell,cell,cell)}
+// food mushroom
+let fx=food.x*cell+15,fy=food.y*cell+15;ctx.fillStyle="#e94d66";ctx.beginPath();ctx.arc(fx,fy,11,Math.PI,0);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(fx-5,fy-3,3,0,7);ctx.arc(fx+5,fy-3,3,0,7);ctx.fill();ctx.fillStyle="#f5e5c8";ctx.fillRect(fx-8,fy,16,11);ctx.fillStyle="#333";ctx.beginPath();ctx.arc(fx-4,fy+5,2,0,7);ctx.arc(fx+4,fy+5,2,0,7);ctx.fill();
+// snake
+snake.slice().reverse().forEach((s,ri)=>{let i=snake.length-1-ri,x=s.x*cell+3,y=s.y*cell+3;ctx.fillStyle=i===0?"#3cc77d":"#59db8f";ctx.fillRect(x,y,24,24);ctx.strokeStyle="#16724c";ctx.lineWidth=2;ctx.strokeRect(x,y,24,24);if(i===0){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x+8,y+8,4,0,7);ctx.arc(x+17,y+8,4,0,7);ctx.fill();ctx.fillStyle="#222";ctx.beginPath();ctx.arc(x+8,y+8,2,0,7);ctx.arc(x+17,y+8,2,0,7);ctx.fill()}})}
+function loop(t){if(!running)return;if(!paused&&t-last>=step){tick();last=t}draw();requestAnimationFrame(loop)}
+reset();
+</script>
+</body></html>
